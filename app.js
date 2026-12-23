@@ -45,12 +45,12 @@ function view(dayId) {
 }
 let V = view(S.day);
 const walky = l => l === 'walk';
-const color = l => LINES[l]?.color || '#526079', chipColor = l => LINES[l]?.chip || color(l);   // chip: 흰 글자를 얹는 바탕색
+const hex = c => /^#[0-9a-f]{3,8}$/i.test(c) ? c : '', color = l => hex(LINES[l]?.color) || '#526079', chipColor = l => hex(LINES[l]?.chip) || color(l);   // chip: 흰 글자를 얹는 바탕색
 const mainLine = leg => leg ? (leg.steps.filter(s => !walky(s.l)).sort((a, b) => b.min - a.min)[0]?.l || 'walk') : null;
 const total = leg => leg.min ?? leg.steps.reduce((a, s) => a + (s.min || 0), 0);
 const dur = m => m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + m % 60 + '분' : ''}` : `${m}분`;
 const yen = n => n.toLocaleString('ko-KR') + '엔';
-const toks = who => `<span class="toks">${(who === 'all' ? ALL : who).map(id => { const p = PEOPLE.find(x => x.id === id); return `<span class="tok" title="${p.name}">${p.name[0]}</span>`; }).join('')}</span>`;
+const toks = who => `<span class="toks">${(who === 'all' ? ALL : who).map(id => { const p = PEOPLE.find(x => x.id === id); return `<span class="tok" title="${esc(p.name)}">${esc(p.name[0])}</span>`; }).join('')}</span>`;
 const names = who => who === 'all' ? '모두' : who.map(id => PEOPLE.find(p => p.id === id).name).join(', ');
 const whose = s => s.who || s.b.who, share = (x, y) => x === 'all' || y === 'all' || x.some(p => y.includes(p));
 const brief = w => S.who !== 'all' || w === 'all' ? '' : ` (${names(w.slice(0, 1))}${w.length > 1 ? ` 외 ${w.length - 1}명` : ''})`;
@@ -63,25 +63,25 @@ const pin = p => p.g || `https://www.google.com/maps/search/?api=1&query=${p.nea
 /* ---------- 왼쪽(아래) 창 ---------- */
 const body = $('#body'), panel = $('#panel');
 function renderChrome() {
-  $('#days').innerHTML = DAYS.map(d => `<button type="button" data-day="${d.id}" aria-current="${S.tab === 'plan' && d.id === S.day}" class="${d.date === ymd(jst()) ? 'today' : ''}"><b>${+d.id}일</b>${d.dow} ${esc(d.short)}</button>`).join('');
-  $('#who').innerHTML = [{ id: 'all', name: '모두' }, ...PEOPLE].map(p => `<button type="button" data-who="${p.id}" aria-pressed="${S.who === p.id}">${p.name}</button>`).join('');
+  $('#days').innerHTML = DAYS.map(d => `<button type="button" data-day="${esc(d.id)}" aria-current="${S.tab === 'plan' && d.id === S.day}" class="${d.date === ymd(jst()) ? 'today' : ''}"><b>${+d.id}일</b>${esc(d.dow)} ${esc(d.short)}</button>`).join('');
+  $('#who').innerHTML = [{ id: 'all', name: '모두' }, ...PEOPLE].map(p => `<button type="button" data-who="${esc(p.id)}" aria-pressed="${S.who === p.id}">${esc(p.name)}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === S.tab));
 }
 const clock = s => s.tt || (s.t ? s.t + (s.est ? '쯤' : '') : '');
-const timeHTML = s => s.t ? `<time class="${s.est || s.tt ? 'est' : ''}">${clock(s)}</time>` : '';
+const timeHTML = s => s.t ? `<time class="${s.est || s.tt ? 'est' : ''}">${esc(clock(s))}</time>` : '';
 
 // 앞뒤 정류는 같은 사람이 실제로 지나는 곳으로 고른다. 묶음이 갈리거나 합쳐지는 자리에서는 갈림 표시를 보여 준다.
 const near = (s, d) => { const i = V.stops.indexOf(s); return (d > 0 ? V.stops.slice(i + 1) : V.stops.slice(0, i).reverse()).find(x => share(whose(x), whose(s))); };
 function stepBtn(s, d) {
   const x = near(s, d); if (!x) return `<button type="button" disabled>${d < 0 ? '하루 시작' : '하루 끝'}</button>`;
   if (S.who === 'all' && s.b.who === 'all' && x.b.who !== 'all') { const bi = V.blocks.indexOf(V.blocks.find(b => b.items.includes(x))), k = V.blocks.filter((b, i) => b.who !== 'all' && b.items.length && (d > 0 ? i >= bi : i <= bi)).length; return `<button type="button" data-step="${d}" data-fork="${d > 0 ? bi : V.blocks.findIndex(b => b.who !== 'all')}">${d < 0 ? '▲ ' : ''}${['', '한', '두', '세'][k] || k} 팀${d < 0 ? '이 모여요' : '으로 나뉘어요 ▼'}</button>`; }
-  return `<button type="button" data-step="${d}" data-goto="${x.id}">${d < 0 ? '◀ ' : ''}${esc(x.name || x.ko)}${d > 0 ? ' ▶' : ''}</button>`;
+  return `<button type="button" data-step="${d}" data-goto="${esc(x.id)}">${d < 0 ? '◀ ' : ''}${esc(x.name || x.ko)}${d > 0 ? ' ▶' : ''}</button>`;
 }
 // 이름표 색은 이 정류에 오는 사람의 노선으로 칠한다(18:00 에어서울과 18:10 대한항공이 섞이지 않게).
 function ownLeg(s, d) { const f = V.blocks.find(b => b.items.includes(s)).items, i = f.indexOf(s), r = d > 0 ? f.slice(i + 1) : f.slice(0, i).reverse(); return r.find(l => l.isLeg && (d > 0 ? l.a : l.b) === s.pid && (!l.who || !s.who || share(l.who, s.who))) || null; }
 function signHTML() {
   const s = V.stops.find(x => x.id === S.stop), c0 = chipColor(mainLine(ownLeg(s, -1) || legInto(s))), c1 = chipColor(mainLine(ownLeg(s, 1) || legOut(s)));
-  return `<div class="sign" style="--c0:${c0};--c1:${c1}"><div class="sign-in"><p class="t">${clock(s) || '시간 자유'}${whose(s) !== 'all' && S.who === 'all' ? ', ' + names(whose(s)) : ''}</p><h2>${esc(s.ko)}</h2><p class="ja" lang="ja">${esc(s.ja || '')}</p></div>
+  return `<div class="sign" style="--c0:${c0};--c1:${c1}"><div class="sign-in"><p class="t">${esc(clock(s)) || '시간 자유'}${whose(s) !== 'all' && S.who === 'all' ? ', ' + esc(names(whose(s))) : ''}</p><h2>${esc(s.ko)}</h2><p class="ja" lang="ja">${esc(s.ja || '')}</p></div>
   <div class="sign-band">${stepBtn(s, -1)}<i></i>${stepBtn(s, 1)}</div></div>`;
 }
 const itemsFlat = () => V.blocks.flatMap(b => b.items);
@@ -89,23 +89,23 @@ const itemsFlat = () => V.blocks.flatMap(b => b.items);
 function legInto(s) { const bi = V.blocks.findIndex(b => b.items.includes(s)), f = V.blocks[bi].items, i = f.indexOf(s); if (i) return f[i - 1].isLeg ? f[i - 1] : null; return V.blocks.slice(0, bi).flatMap(b => b.items.slice(-1)).find(l => l.isLeg && l.b === s.pid) || null; }
 function legOut(s) { const bi = V.blocks.findIndex(b => b.items.includes(s)), f = V.blocks[bi].items, i = f.indexOf(s); if (i < f.length - 1) return f[i + 1].isLeg ? f[i + 1] : null; return V.blocks.slice(bi + 1).map(b => b.items[0]).find(l => l?.isLeg && l.a === s.pid) || null; }
 
-const telHTML = t => `<a href="tel:+81${t.replace(/\D/g, '').slice(1)}">${t}</a>`;
+const telHTML = t => `<a href="tel:+81${t.replace(/\D/g, '').slice(1)}">${esc(t)}</a>`;
 function stopHTML(s) {
   const on = s.id === S.stop, inL = legInto(s), outL = legOut(s), cx = l => l ? (mainLine(l) === 'walk' ? 'transparent' : color(mainLine(l))) : 'transparent';
   const rows = [['영업', s.hours], ['요금', s.price], ['예약', s.book], ['전화', s.tel && telHTML(s.tel), 1], ['주소', s.addr && `<span lang="ja">${esc(s.addr)}</span>`, 1]].filter(r => r[1]);
-  return `<li class="stop ${s.kind} ${on ? 'on' : ''}" data-id="${s.id}" style="--c0:${cx(inL)};--c1:${cx(outL)}"><span class="n">${s.n}</span>
-  <button type="button" data-stop="${s.id}" aria-expanded="${on}"><span class="h">${timeHTML(s)}<span class="nm">${esc(s.name || s.ko)}</span><span class="tag ${s.kind}">${KIND[s.kind]}</span>${s.who ? toks(s.who) : ''}</span>${s.line ? `<span class="s">${esc(s.line)}</span>` : ''}</button>
+  return `<li class="stop ${esc(s.kind)} ${on ? 'on' : ''}" data-id="${esc(s.id)}" style="--c0:${cx(inL)};--c1:${cx(outL)}"><span class="n">${s.n}</span>
+  <button type="button" data-stop="${esc(s.id)}" aria-expanded="${on}"><span class="h">${timeHTML(s)}<span class="nm">${esc(s.name || s.ko)}</span><span class="tag ${esc(s.kind)}">${KIND[s.kind]}</span>${s.who ? toks(s.who) : ''}</span>${s.line ? `<span class="s">${esc(s.line)}</span>` : ''}</button>
   ${on ? `<div class="more">${s.sheet ? `<p class="memo"><b>시트에 적힌 내용</b>${esc(s.sheet)}</p>` : ''}
     ${rows.length ? `<dl>${rows.map(([k, v, raw]) => `<dt>${k}</dt><dd>${raw ? v : esc(v)}</dd>`).join('')}</dl>` : ''}
     ${[...(s.tips || []), ...(s.more || [])].length ? `<ul>${[...(s.more || []), ...(s.tips || [])].map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-    <div class="acts"><a class="act go" target="_blank" rel="noopener" href="${gdir(null, s, 'transit')}">지금 위치에서 길찾기</a><a class="act" target="_blank" rel="noopener" href="${pin(s)}">${s.near ? '근처 식당 찾기' : '구글 지도'}</a>${s.pid.startsWith('icn') ? '' : `<button type="button" class="act" data-card="${s.pid}">일본어로 보여 주기</button>`}</div>
+    <div class="acts"><a class="act go" target="_blank" rel="noopener" href="${esc(gdir(null, s, 'transit'))}">지금 위치에서 길찾기</a><a class="act" target="_blank" rel="noopener" href="${esc(pin(s))}">${s.near ? '근처 식당 찾기' : '구글 지도'}</a>${s.pid.startsWith('icn') ? '' : `<button type="button" class="act" data-card="${esc(s.pid)}">일본어로 보여 주기</button>`}</div>
     ${s.src?.length ? `<p class="src">확인한 곳: ${s.src.map(([t, u]) => `<a target="_blank" rel="noopener" href="${esc(u)}">${esc(t)}</a>`).join(', ')}</p>` : ''}</div>` : ''}</li>`;
 }
 function legHTML(l) {
   const on = S.leg === l.i, m = mainLine(l), a = PLACES[l.a], b = PLACES[l.b];
   const chip = s => walky(s.l) ? `<span class="ln walk">걷기 ${s.min}분</span>` : `<span class="ln" style="--c:${chipColor(s.l)}">${esc(LINES[s.l].name)}</span>`;
-  return `<li class="leg ${m === 'walk' ? 'walk' : ''} ${on ? 'on' : ''}" style="--c:${color(m)}"><button type="button" data-leg="${l.i}" aria-expanded="${on}"><span class="steps">${l.steps.filter(s => !walky(s.l) || l.steps.length === 1 || s.min >= 8).map(chip).join('')}</span>${m === 'walk' && !l.dep ? '' : `<span class="sum">${l.dep ? `<b class="dep">${l.dep}에는 출발</b>` : ''}${m === 'walk' ? '' : `${l.dep ? ', ' : ''}<b>${dur(total(l))}</b>${l.fare ? ', ' + yen(l.fare) : ''}${l.note ? ' (' + esc(l.note) + ')' : ''}`}</span>`}</button>
-  ${on ? `<ol>${l.steps.map(s => `<li style="--c:${walky(s.l) ? 'var(--rule)' : color(s.l)}">${walky(s.l) ? `걷기 ${s.min}분${s.to ? ', ' + esc(s.to) + '까지' : ''}` : `<b>${esc(LINES[s.l].name)}</b> ${esc(s.from)}에서 ${esc(s.to)}까지 ${s.min}분${s.dir ? `<br><b>${esc(s.dir)} 방면</b>` : ''}${s.tip ? `<br>${esc(s.tip)}` : ''}`}</li>`).join('')}</ol>${(l.tips || []).length ? `<ul class="s">${l.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${LINES[m]?.mode === 'air' ? '' : `<div class="acts"><a class="act go" target="_blank" rel="noopener" href="${gdir(a, b, m === 'walk' ? 'walking' : 'transit')}">${m === 'walk' ? '구글 지도로 걷는 길 보기' : '구글 지도로 시간표 보기'}</a></div>`}` : ''}</li>`;
+  return `<li class="leg ${m === 'walk' ? 'walk' : ''} ${on ? 'on' : ''}" style="--c:${color(m)}"><button type="button" data-leg="${l.i}" aria-expanded="${on}"><span class="steps">${l.steps.filter(s => !walky(s.l) || l.steps.length === 1 || s.min >= 8).map(chip).join('')}</span>${m === 'walk' && !l.dep ? '' : `<span class="sum">${l.dep ? `<b class="dep">${esc(l.dep)}에는 출발</b>` : ''}${m === 'walk' ? '' : `${l.dep ? ', ' : ''}<b>${dur(total(l))}</b>${l.fare ? ', ' + yen(l.fare) : ''}${l.note ? ' (' + esc(l.note) + ')' : ''}`}</span>`}</button>
+  ${on ? `<ol>${l.steps.map(s => `<li style="--c:${walky(s.l) ? 'var(--rule)' : color(s.l)}">${walky(s.l) ? `걷기 ${s.min}분${s.to ? ', ' + esc(s.to) + '까지' : ''}` : `<b>${esc(LINES[s.l].name)}</b> ${esc(s.from)}에서 ${esc(s.to)}까지 ${s.min}분${s.dir ? `<br><b>${esc(s.dir)} 방면</b>` : ''}${s.tip ? `<br>${esc(s.tip)}` : ''}`}</li>`).join('')}</ol>${(l.tips || []).length ? `<ul class="s">${l.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${LINES[m]?.mode === 'air' ? '' : `<div class="acts"><a class="act go" target="_blank" rel="noopener" href="${esc(gdir(a, b, m === 'walk' ? 'walking' : 'transit'))}">${m === 'walk' ? '구글 지도로 걷는 길 보기' : '구글 지도로 시간표 보기'}</a></div>`}` : ''}</li>`;
 }
 const note = () => ({ ...V.day, ...(V.day.by?.[S.who] || {}) });   // 그날 따로 움직이는 사람에게는 그 사람 말로 보여 준다
 function renderPlan() {
@@ -117,15 +117,15 @@ function renderPlan() {
   ${blocks.map(b => `<section class="block">${b.label && S.who === 'all' ? `<h3>${toks(b.who)}${esc(b.label)}</h3>` : ''}${b.note ? `<p class="s bnote">${esc(b.note)}</p>` : ''}<ol class="line">${b.items.map(i => i.isLeg ? legHTML(i) : stopHTML(i)).join('')}</ol></section>`).join('')}`;
   weather();
 }
-const placeItem = f => { const p = PLACES[f.p]; return `<article class="item"><h3>${esc(p.ko)} <span class="tag ${f.kind}">${f.kind === 'suggest' ? '추천' : '시트에 있음'}</span></h3><p class="d">${esc(f.why)}</p><p>${[p.hours, p.price, p.book].filter(Boolean).map(esc).concat(p.tel ? telHTML(p.tel) : []).join('<br>')}</p><div class="acts"><button type="button" class="act go" data-see="${f.p}" data-mood="${f.mood || 'day'}">지도에서 보기</button><a class="act" target="_blank" rel="noopener" href="${pin(p)}">구글 지도</a><button type="button" class="act" data-card="${f.p}">일본어로 보여 주기</button></div>${p.src?.length ? `<p class="src">확인한 곳: ${p.src.map(([t, u]) => `<a target="_blank" rel="noopener" href="${esc(u)}">${esc(t)}</a>`).join(', ')}</p>` : ''}</article>`; };
+const placeItem = f => { const p = PLACES[f.p]; return `<article class="item"><h3>${esc(p.ko)} <span class="tag ${esc(f.kind)}">${f.kind === 'suggest' ? '추천' : '시트에 있음'}</span></h3><p class="d">${esc(f.why)}</p><p>${[p.hours, p.price, p.book].filter(Boolean).map(esc).concat(p.tel ? telHTML(p.tel) : []).join('<br>')}</p><div class="acts"><button type="button" class="act go" data-see="${esc(f.p)}" data-mood="${esc(f.mood || 'day')}">지도에서 보기</button><a class="act" target="_blank" rel="noopener" href="${esc(pin(p))}">구글 지도</a><button type="button" class="act" data-card="${esc(f.p)}">일본어로 보여 주기</button></div>${p.src?.length ? `<p class="src">확인한 곳: ${p.src.map(([t, u]) => `<a target="_blank" rel="noopener" href="${esc(u)}">${esc(t)}</a>`).join(', ')}</p>` : ''}</article>`; };
 function renderFood() { body.innerHTML = TRIP.food.map(g => `<section class="sec"><h2>${esc(g.title)}</h2><p>${esc(g.note)}</p>${g.items.map(placeItem).join('')}</section>`).join(''); }
 function renderFly() {
-  body.innerHTML = `<section class="sec"><h2>비행기</h2><p>${esc(TRIP.fly.note)}</p>${TRIP.fly.groups.filter(g => mine(g.who)).map(g => `<article class="pass"><header><span>${names(g.who)}</span>${toks(g.who)}</header>${g.f.map(f => `<div class="flt"><div><span>${esc(f.d)}</span><b>${f.dep}</b><span>${esc(f.from)}</span></div><div class="air">${esc(f.air)}</div><div><span>${f.arrEst ? '도착 예정' : '도착'}</span><b>${f.arr}</b><span>${esc(f.to)}</span></div><p>${esc(f.tip)}</p></div>`).join('')}</article>`).join('')}</section>
+  body.innerHTML = `<section class="sec"><h2>비행기</h2><p>${esc(TRIP.fly.note)}</p>${TRIP.fly.groups.filter(g => mine(g.who)).map(g => `<article class="pass"><header><span>${esc(names(g.who))}</span>${toks(g.who)}</header>${g.f.map(f => `<div class="flt"><div><span>${esc(f.d)}</span><b>${esc(f.dep)}</b><span>${esc(f.from)}</span></div><div class="air">${esc(f.air)}</div><div><span>${f.arrEst ? '도착 예정' : '도착'}</span><b>${esc(f.arr)}</b><span>${esc(f.to)}</span></div><p>${esc(f.tip)}</p></div>`).join('')}</article>`).join('')}</section>
   ${TRIP.fly.extra.map(x => `<section class="item"><h3>${esc(x.h)}</h3><p class="d">${esc(x.t)}</p></section>`).join('')}`;
 }
 function renderPrep() {
   const done = store.get('done', []);
-  body.innerHTML = `<section class="sec"><h2>떠나기 전에 할 것</h2><p>체크는 이 기기에만 저장돼요.</p>${TRIP.prep.filter(c => mine(c.who) && due(c)).map(c => `<label class="chk"><input type="checkbox" value="${c.id}" ${done.includes(c.id) ? 'checked' : ''}><span>${esc(c.t)}${c.s ? `<small>${esc(c.s)}</small>` : ''}${c.u ? `<small><a target="_blank" rel="noopener" href="${esc(c.u)}">${esc(c.ul || '열기')}</a></small>` : ''}</span></label>`).join('')}</section>
+  body.innerHTML = `<section class="sec"><h2>떠나기 전에 할 것</h2><p>체크는 이 기기에만 저장돼요.</p>${TRIP.prep.filter(c => mine(c.who) && due(c)).map(c => `<label class="chk"><input type="checkbox" value="${esc(c.id)}" ${done.includes(c.id) ? 'checked' : ''}><span>${esc(c.t)}${c.s ? `<small>${esc(c.s)}</small>` : ''}${c.u ? `<small><a target="_blank" rel="noopener" href="${esc(c.u)}">${esc(c.ul || '열기')}</a></small>` : ''}</span></label>`).join('')}</section>
   <section class="sec"><h2>인터넷이 안 될 때 쓸 지도 받기</h2><p>일정은 한 번 열면 인터넷 없이도 보여요. 지도까지 쓰려면 떠나기 며칠 전에 와이파이에서 받아 두세요.</p><button type="button" class="act go" id="btn-off">오사카·교토·나라 지도 받기</button><div class="prog" id="prog" hidden><i></i></div><p id="offmsg" aria-live="polite"></p></section>
   ${TRIP.info.map(x => `<section class="sec"><h2>${esc(x.h)}</h2>${x.items.map(i => `<div class="item"><h3>${esc(i.h)}</h3><p class="d">${esc(i.t)}</p>${i.u ? `<p><a target="_blank" rel="noopener" href="${esc(i.u)}">${esc(i.ul)}</a></p>` : ''}</div>`).join('')}</section>`).join('')}
   <p class="src" style="padding:18px 0">${esc(TRIP.checked)}</p>`;
@@ -187,7 +187,7 @@ function drawDay() {
   marks.forEach(m => m.remove()); const seen = new Map();
   marks = V.stops.map(s => {
     const again = seen.get(s.pid); if (again) { again.ids.push(s.id); return null; }
-    const e = el(`<div class="mk ${s.kind}" role="button" tabindex="0" aria-label="${esc(s.ko)} 보기"><span class="n">${s.n}</span><span class="l">${esc(s.name || s.ko)}</span></div>`);
+    const e = el(`<div class="mk ${esc(s.kind)}" role="button" tabindex="0" aria-label="${esc(s.ko)} 보기"><span class="n">${s.n}</span><span class="l">${esc(s.name || s.ko)}</span></div>`);
     const mk = new ml.Marker({ element: e, anchor: 'top', offset: [0, -13] }).setLngLat(s.ll).addTo(map); Object.assign(mk, { s, ids: [s.id], e }); seen.set(s.pid, mk);
     e.addEventListener('click', ev => { ev.stopPropagation(); stopPlay(); const cur = mk.ids.indexOf(S.stop); select(mk.ids[(cur + 1) % mk.ids.length]); });
     e.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); stopPlay(); select(mk.ids[0]); } });
