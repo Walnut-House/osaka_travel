@@ -23,6 +23,7 @@ for d in T['days']:
                 for s in i['steps']:
                     if s['l'] not in LN: E('노선 없음',s)
                     if 'r' not in s: gap=1   # 역 안 환승은 선이 없다
+                    if s['l'] in('mido','yotsu','chuo','sakai','nt','nankai','keihan','hankyu','kintetsu') and not s.get('dir'): E('방면 없음',s['from'],s['to'])
                     if 'r' in s:
                         used.add(s['r'])
                         if s['r'] not in R: E('경로 없음',s['r']); continue
@@ -43,12 +44,16 @@ for d in T['days']:
                 if i.get('who') and who not in i['who']: continue
                 if 'p' in i:
                     if at and at!=i['p'] and not(at in('udon',) and i['p']=='katsu'): E(d['id'],who,f'{at} 다음이 {i["p"]}인데 이동이 없음')
-                    if i.get('t'):
-                        if t is not None and not i.get('tt') and mm(i['t'])<t-1: E(d['id'],who,i['id'],i['t'],f'앞 일정({tn})에서 {t//60:02d}:{t%60:02d}에야 닿음')
-                        t=mm(i['t']); tn=i['id']
+                    it=i.get('tw',{}).get(who) or i.get('t')
+                    if it:
+                        if t is not None and (i.get('tw') or not i.get('tt')) and mm(it)<t-1: E(d['id'],who,i['id'],it,f'앞 일정({tn})에서 {t//60:02d}:{t%60:02d}에야 닿음')
+                        t=mm(it); tn=i['id']
                     at=i['p']
                 else:
                     if at and i['a']!=at: E(d['id'],who,f'이동 시작 {i["a"]}인데 지금 {at}')
+                    if i.get('dep'):   # 나서는 시각은 앞 일정보다 늦고, 뒤 일정에는 맞아야 한다
+                        if t is not None and mm(i['dep'])<t: E(d['id'],who,f'{i["a"]}→{i["b"]} 출발 {i["dep"]}이 앞 일정({tn})보다 이름')
+                        t=mm(i['dep'])
                     if t is not None: t+=i.get('min') or sum(s['min'] for s in i['steps'])
                     at=i['b']
 for g in T['food']:

@@ -254,10 +254,10 @@ export const lightFor = LIGHT;
 
 /** MapLibre 커스텀 레이어. items: [{id, model, lngLat, px, rot}] */
 export function createLandmarkLayer(ml, { reducedMotion = false } = {}) {
-  let map, renderer, items = [], mood = 'day', token = null, t0 = 0;
+  let map, renderer, items = [], mood = 'day', token = null, spinT = 0, last = 0, spinUntil = 0;
   const cam = new T.Camera(), scene = new T.Scene(), hemi = new T.HemisphereLight(), sun = new T.DirectionalLight();
   scene.add(hemi, sun); const cache = new Map();
-  const get = name => { if (!cache.has(name)) { const o = buildModel(name); const box = { h: 0 }; o.traverse(m => { if (m.geometry) { m.geometry.computeBoundingBox(); box.h = Math.max(box.h, m.geometry.boundingBox.max.y + m.position.y); } }); o.userData.h = box.h; cache.set(name, o); } return cache.get(name); };
+  const get = name => { if (!cache.has(name)) { const o = buildModel(name); const box = { h: 0, w: 0 }; o.traverse(m => { if (m.geometry) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, p = m.position; box.h = Math.max(box.h, b.max.y + p.y); box.w = Math.max(box.w, 2 * Math.abs(b.min.x + p.x), 2 * Math.abs(b.max.x + p.x), 2 * Math.abs(b.min.z + p.z), 2 * Math.abs(b.max.z + p.z)); } }); o.userData.h = box.h; o.userData.w = box.w; cache.set(name, o); } return cache.get(name); };
   const applyMood = () => {
     const L = LIGHT[mood]; hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
     sun.color.set(L.sun[0]); sun.intensity = L.sun[1]; sun.position.set(...L.sun[2]);
@@ -266,7 +266,7 @@ export function createLandmarkLayer(ml, { reducedMotion = false } = {}) {
     const obj = get(it.model), z = map.getZoom(), lat = it.lngLat[1];
     const mpp = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** z);            // 화면 1px이 몇 m인지
     const pxH = (it.px || 58) * (z < 10.5 ? Math.max(0.62, 1 - (10.5 - z) * 0.16) : 1);
-    const s = Math.max(it.min || 0.55, pxH * mpp / obj.userData.h);
+    const s = Math.max(it.min || 0.55, Math.min(pxH / obj.userData.h, pxH * 1.35 / obj.userData.w) * mpp);   // 납작한 음식이 지도를 덮지 않게 너비도 묶는다
     const mc = ml.MercatorCoordinate.fromLngLat(it.lngLat, it.alt || 0), u = mc.meterInMercatorCoordinateUnits() * s;
     const m = new T.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new T.Vector3(u, -u, u)).multiply(new T.Matrix4().makeRotationX(Math.PI / 2)).multiply(new T.Matrix4().makeRotationY(it.rot || 0));
     cam.projectionMatrix.fromArray(main).multiply(m);
@@ -275,10 +275,11 @@ export function createLandmarkLayer(ml, { reducedMotion = false } = {}) {
   };
   return {
     id: 'landmarks', type: 'custom', renderingMode: '3d',
-    onAdd(m, gl) { map = m; renderer = new T.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false; applyMood(); t0 = performance.now(); },
+    onAdd(m, gl) { map = m; renderer = new T.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false; applyMood(); },
     onRemove() { renderer?.dispose(); },
     render(gl, args) {
-      const main = args.defaultProjectionData.mainMatrix, now = (performance.now() - t0) / 1000;
+      const main = args.defaultProjectionData.mainMatrix, clock = performance.now(), turning = clock < spinUntil && !reducedMotion && !document.hidden;
+      if (turning) spinT += Math.min(0.1, (clock - last) / 1000); last = clock; const now = spinT;
       const b = map.getBounds(); let spinning = false;
       gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); // 건물에 묻히지 않게 항상 위에 그린다
       for (const it of items) {
@@ -287,9 +288,10 @@ export function createLandmarkLayer(ml, { reducedMotion = false } = {}) {
         drawOne(main, it, now); if (it.model === 'wheel' && map.getZoom() > 12.5) spinning = true;
       }
       if (token) drawOne(main, token, now);
-      if (spinning && !reducedMotion && !document.hidden) setTimeout(() => map.triggerRepaint(), 40);
+      if (spinning && turning) setTimeout(() => map.triggerRepaint(), 40);
     },
-    setItems(list) { items = list; map?.triggerRepaint(); },
+    setItems(list) { items = list; spinUntil = performance.now() + 6000;   // 관람차는 지도를 움직인 뒤 잠깐만 돈다(배터리)
+      map?.triggerRepaint(); },
     setMood(m) { mood = m; if (renderer) applyMood(); map?.triggerRepaint(); },
     setToken(t) { token = t; map?.triggerRepaint(); },
   };
