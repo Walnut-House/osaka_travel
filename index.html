@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>오사카 여행 2027년 1월 22일~26일</title>
+<meta name="description" content="여섯 명의 오사카 4박 5일 일정과 경로를 3D 지도로 봅니다.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#16233b">
+<meta property="og:title" content="오사카 여행 1월 22일~26일">
+<meta property="og:description" content="날짜를 고르면 그날의 경로가 3D 지도에 그려져요.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://walnut-house.github.io/osaka_travel/icons/og.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" aria-label="여행 경로 3D 지도" role="region"></div>
+<p id="mapnote" class="mapnote" hidden></p>
+
+<div class="mapbar" id="mapbar">
+  <button type="button" id="btn-play" class="mapbtn wide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>하루 따라가기</span></button>
+  <button type="button" id="btn-fit" class="mapbtn" aria-label="하루 경로 전체 보기" title="하루 경로 전체 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
+  <button type="button" id="btn-tilt" class="mapbtn" aria-label="2D와 3D 바꾸기" title="2D와 3D 바꾸기">2D</button>
+</div>
+
+<header class="top">
+  <div class="head"><h1>오사카 여행</h1><p id="now" class="now" aria-live="polite"></p></div>
+  <nav class="days" id="days" aria-label="날짜"></nav>
+</header>
+
+<main class="panel" id="panel">
+  <button type="button" class="grab" id="grab" aria-label="일정 창 크기 바꾸기"><i></i></button>
+  <div class="who" id="who" role="group" aria-label="누구 일정을 볼지 고르기"></div>
+  <div class="body" id="body" tabindex="-1"></div>
+</main>
+<nav class="tabs" id="tabs" aria-label="메뉴">
+  <button type="button" data-tab="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M6 6h12M6 12h9M6 18h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>일정</button>
+  <button type="button" data-tab="food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-6 8.5V21H9v-1.5A9 9 0 0 1 3 11zM9 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>먹을 곳</button>
+  <button type="button" data-tab="fly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15.5v-2l-7.5-4.7V4.3a1.5 1.5 0 0 0-3 0v4.5L3 13.5v2l7.5-2.3v4.5L8.3 19.4V21l3.7-1 3.7 1v-1.6l-2.2-1.7v-4.5z"/></svg>비행기</button>
+  <button type="button" data-tab="prep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3.5-4M4 17l2 2 3.5-4M13 7h7M13 17h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>준비</button>
+</nav>
+
+
+<dialog id="card" class="card" aria-label="일본어로 보여 주기"></dialog>
+<noscript><p class="mapnote">이 페이지는 자바스크립트를 켜야 일정이 보여요.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
